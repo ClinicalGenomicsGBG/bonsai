@@ -75,7 +75,8 @@ class Settings(BaseSettings):
     hcp_upload_enabled: bool = True
     hcp_upload_timeout: int = 60
     hcp_download_timeout: int = 60  # seconds to wait for a Sample to download from HCP
-    hci_index_name: str = "bonsai_index_1"
+    # HCI index to search for samples. Required: set by the compose files (HCI_INDEX_NAME).
+    hci_index_name: str
     # HCI credentials file inside the container. Required: set by the compose files.
     hci_credentials_path: str
     # Key of a sample's JASEN result in HCP. Test data only: in production the

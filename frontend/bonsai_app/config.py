@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     hci_credentials_path: str = Field(
         ..., description="HCI credentials file inside the container. Required: set by the compose files."
     )
+    hci_index_name: str = Field(
+        ..., description="HCI index to search for samples. Required: set by the compose files."
+    )
 
     tz: TimeZoneName = Field("Etc/UTC", alias="timezone")
 

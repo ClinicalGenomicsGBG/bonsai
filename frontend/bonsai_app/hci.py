@@ -47,7 +47,7 @@ def get_hci_samples(term: str, items: int = 500):
     #        "itemsToReturn" : 1000
     #    }
     #)
-    query={"indexName": "bonsai_index_1", "queryString": search_query(term), "itemsToReturn": items}
+    query={"indexName": settings.hci_index_name, "queryString": search_query(term), "itemsToReturn": items}
     resp = h.raw_query(query)
     if resp.get("hitCount", 0) > len(resp.get("results", [])):
         resp = h.raw_query(query | {"itemsToReturn": resp["hitCount"]})

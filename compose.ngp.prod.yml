@@ -93,6 +93,7 @@ services:
       - HCP_UPLOAD_TIMEOUT=60
       - *log-sample-ids
       - HCI_CREDENTIALS_PATH=/run/secret/hci_hcp_credentials.json
+      - HCI_INDEX_NAME=${HCI_INDEX_NAME:?HCI_INDEX_NAME must be set in the compose env file}
     networks:
       - bonsai-net
     # no command: the image's own is used (uvicorn without --reload, see api/Dockerfile)
@@ -129,6 +130,7 @@ services:
       - TZ=Europe/Stockholm
       - *log-sample-ids
       - HCI_CREDENTIALS_PATH=/run/secret/hci_hcp_credentials.json
+      - HCI_INDEX_NAME=${HCI_INDEX_NAME:?HCI_INDEX_NAME must be set in the compose env file}
       - TESTING=False
     networks:
       - bonsai-net
@@ -257,6 +259,7 @@ services:
       - PYTHONUNBUFFERED=
       - *log-sample-ids
       - HCI_CREDENTIALS_PATH=/run/secret/hci_hcp_credentials.json  # required by the API's settings; not mounted, never read here
+      - HCI_INDEX_NAME=${HCI_INDEX_NAME:?HCI_INDEX_NAME must be set in the compose env file}  # required by the API's settings
       - DB_HOST=mongodb
       - CACHE_CLEANUP_LOG_LEVEL=INFO  # DEBUG for more detail
     networks:
