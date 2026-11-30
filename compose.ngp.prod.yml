@@ -129,7 +129,7 @@ services:
       - TZ=Europe/Stockholm
       - *log-sample-ids
       - HCI_CREDENTIALS_PATH=/run/secret/hci_hcp_credentials.json
-      - TESTING=True
+      - TESTING=False
     networks:
       - bonsai-net
     # command: "flask run --reload --debug --host 0.0.0.0"  # docker-compose.yml's command, overridden
