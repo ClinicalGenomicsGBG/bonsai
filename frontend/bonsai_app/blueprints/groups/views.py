@@ -16,8 +16,9 @@ from flask import (
 )
 from flask_login import current_user, login_required
 from jsonpath2.path import Path as jsonPath
-from requests.exceptions import HTTPError
+from requests.exceptions import HTTPError, ReadTimeout, RequestException
 
+from ...hci_handler import HCITokenTimeout
 from ...bonsai import (
     TokenObject,
     create_group,
@@ -112,8 +113,25 @@ def groups() -> str:
     search_term = request.args.get("searchterm", "").strip()
     if search_term:
         #all_samples = search_remote_samples(search_term)
-        resp = get_hci_samples(search_term)
-        all_samples = external_to_samples(resp)
+        #resp = get_hci_samples(search_term)
+        #all_samples = external_to_samples(resp)
+        try:
+            resp = get_hci_samples(search_term)
+        except HCITokenTimeout as error:
+            LOG.warning("HCI login (token request) timed out: %s", error)
+            flash("The sample search's login service didn't answer in time. Please try again in a moment.", "warning")
+        except ReadTimeout as error:
+            LOG.warning("HCI search for '%s' timed out: %s", private(search_term), error)
+            flash(
+                "The search took too long. It may match very many samples: try a more specific "
+                "search term, such as a longer part of a sample ID. NGPi may also be busy right now.",
+                "warning",
+            )
+        except (RequestException, ConnectionError) as error:
+            LOG.warning("HCI search for '%s' failed: %s", private(search_term), error)
+            flash("The sample search is not available right now. Please try again later.", "danger")
+        else:
+            all_samples = external_to_samples(resp)
 
     if False:
         return str(resp)

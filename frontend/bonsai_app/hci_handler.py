@@ -3,10 +3,15 @@ from json import dumps
 
 from NGPIris import HCIHandler
 from requests import Response, post
+from requests.exceptions import HTTPError, RequestException, Timeout
 
 # Seconds to wait for HCI, for the token and for each search (NGPIris itself waits 15).
 # Keep it below the frontend's gunicorn --timeout, so a slow HCI gives an error, not a killed worker.
 HCI_REQUEST_TIMEOUT = float(os.environ.get("HCI_REQUEST_TIMEOUT", "90"))
+
+
+class HCITokenTimeout(Timeout):
+    """The token request (Keycloak, or HCI's own login) didn't answer in time."""
 
 
 class BonsaiHCIHandler(HCIHandler):
@@ -52,6 +57,11 @@ class BonsaiHCIHandler(HCIHandler):
                 }
         try:
             response: Response = post(url, data=data, verify=self.use_ssl, timeout=HCI_REQUEST_TIMEOUT)
+        except Timeout as error:
+            # Its own exception, so callers can tell a slow login from a slow search
+            raise HCITokenTimeout(
+                f"The token request made at {url} timed out after {HCI_REQUEST_TIMEOUT:g} s"
+            ) from error
         except Exception:
             raise ConnectionError(f"The token request made at {url} failed. Please check your connection.") from None
         self.token = response.json()["access_token"]
