@@ -89,7 +89,7 @@ services:
       # - ALLOWED_ORIGINS=["*"]  # docker-compose.yml's value, overridden
       - ALLOWED_ORIGINS=[]  # empty for the NGP deployment
       - DB_HOST=mongodb
-      - HCP_UPLOAD_ENABLED=true
+      - HCP_UPLOAD_ENABLED=false  # Bonsai's own uploads to HCP aren't used
       - HCP_UPLOAD_TIMEOUT=60
       - *log-sample-ids
       - HCI_CREDENTIALS_PATH=/run/secret/hci_hcp_credentials.json
@@ -126,7 +126,6 @@ services:
       - "${ENV_ROOT:?ENV_ROOT must be set in the compose env file}/frontend.env"
     environment:
       - FLASK_APP=bonsai_app.app:create_app
-      - FLASK_ENV=development
       - TZ=Europe/Stockholm
       - *log-sample-ids
       - HCI_CREDENTIALS_PATH=/run/secret/hci_hcp_credentials.json
@@ -135,7 +134,10 @@ services:
     networks:
       - bonsai-net
     # command: "flask run --reload --debug --host 0.0.0.0"  # docker-compose.yml's command, overridden
-    command: null # Overrides the command in 'docker-compose.yml' which starts a dev server.
+    # The image's command (frontend/Dockerfile) logs at DEBUG and runs a single worker; for
+    # production: INFO, 4 workers (requests in parallel), 280 s (just below the proxies' 300 s).
+    command: ["gunicorn", "--log-level", "info", "--workers", "4", "--timeout", "280",
+              "--bind", "0.0.0.0:5000", "--forwarded-allow-ips=*", "bonsai_app.wsgi:app"]
     volumes:
       - "${CRED_ROOT:?CRED_ROOT must be set in the compose env file}/${HCI_HCP_CREDENTIALS_FILE:?HCI_HCP_CREDENTIALS_FILE must be set in the compose env file}:/run/secret/hci_hcp_credentials.json:ro,z"
 
@@ -180,7 +182,7 @@ services:
     user: "1001:1001"
     restart: on-failure
     environment:
-      - log_level=debug
+      - log_level=info
       - *log-sample-ids
     depends_on:
       - redis

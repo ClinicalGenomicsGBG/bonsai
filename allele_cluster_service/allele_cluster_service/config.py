@@ -16,7 +16,7 @@ DICT_CONFIG = {
     },
     "handlers": {
         "default": {
-            "level": "DEBUG",
+            "level": "INFO",
             "formatter": "standard",
             "class": "logging.StreamHandler",
             "stream": "ext://sys.stderr",  # Default is stderr
@@ -25,7 +25,7 @@ DICT_CONFIG = {
     "loggers": {
         "root": {  # root logger
             "handlers": ["default"],
-            "level": "DEBUG",
+            "level": "INFO",
             "propagate": False,
         },
     },
