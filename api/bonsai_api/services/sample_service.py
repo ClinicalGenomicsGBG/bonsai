@@ -1,6 +1,7 @@
 """Sample documents: cached in MongoDB, with the permanent copy in HCP."""
 
 import asyncio
+import copy
 import logging
 from typing import Any
 
@@ -54,6 +55,72 @@ class SampleNotFoundError(EntryNotFound):
 
 class SampleRestoreError(Exception):
     """The sample's HCP entry cannot be written to MongoDB"""
+
+
+
+def adapt_kleborate_for_bonsai(document: dict) -> tuple[dict, dict[str, int]]:
+    """Adapt Kleborate's results in a JASEN result (PRP JSON) for Bonsai 2.1.1.
+
+    The same changes as the JBM upload preparation (prepare_bonsai_payload_for_jbm.py):
+
+    - Leave out Kleborate's score-only entries (result exactly "score" and
+      "spurious_hits"), which Bonsai's sample model can't store.
+    - Show Kleborate's resistance genes: Bonsai 2.1.1 doesn't display resistance
+      blocks with software "kleborate", so they are labelled "amrfinder" (each
+      gene keeps its own method, e.g. "Kleborate").
+    - Show Kleborate's species call: Bonsai 2.1.1 shows an empty card for software
+      "kleborate", so a Mykrobe-shaped copy is added (coverage values are
+      placeholders), unless the result already has a Mykrobe prediction. The
+      Kleborate prediction itself is kept.
+
+    Temporary: remove once Bonsai handles Kleborate results itself.
+
+    :return: An adapted copy of the document, and how many entries each change affected.
+    """
+    document = copy.deepcopy(document)
+    counts = {"scores_left_out": 0, "resistance_relabelled": 0, "species_added": 0}
+
+    key = "element_type_result" if "element_type_result" in document else "elementTypeResult"
+    elements = document.get(key)
+    if isinstance(elements, list):
+        kept = []
+        for item in elements:
+            if isinstance(item, dict) and item.get("software") == "kleborate":
+                result = item.get("result")
+                if isinstance(result, dict) and set(result) == {"score", "spurious_hits"}:
+                    counts["scores_left_out"] += 1
+                    continue
+                if item.get("type") == "AMR":
+                    item["software"] = "amrfinder"
+                    counts["resistance_relabelled"] += 1
+            kept.append(item)
+        document[key] = kept
+
+    key = "species_prediction" if "species_prediction" in document else "speciesPrediction"
+    predictions = document.get(key)
+    if isinstance(predictions, list) and not any(
+        isinstance(prediction, dict) and prediction.get("software") == "mykrobe" for prediction in predictions
+    ):
+        calls = []
+        for prediction in predictions:
+            if not (isinstance(prediction, dict) and prediction.get("software") == "kleborate"):
+                continue
+            result = prediction.get("result")
+            name = (result.get("scientific_name") or result.get("scientificName")) if isinstance(result, dict) else None
+            if not name:
+                continue
+            calls.append({
+                "scientificName": name,
+                "taxId": None,
+                "phylogenetic_group": f"Kleborate species prediction; match={result.get('match') or 'unknown'}",
+                "phylogenetic_group_coverage": 0.0,
+                "species_coverage": 0.0,
+            })
+        if calls:
+            predictions.append({"software": "mykrobe", "result": calls})
+            counts["species_added"] = len(calls)
+
+    return document, counts
 
 
 class SampleService:
@@ -320,6 +387,16 @@ class SampleService:
         :raises SampleRestoreError: The file isn't a valid JASEN result, or it
             belongs to another sample.
         """
+        document, adapted = adapt_kleborate_for_bonsai(document)
+        if any(adapted.values()):
+            LOG.info(
+                "Adapted Kleborate results of '%s' for Bonsai: %d score(s) left out, "
+                "%d resistance block(s) shown as amrfinder, %d species call(s) added as mykrobe",
+                private(sample_id),
+                adapted["scores_left_out"],
+                adapted["resistance_relabelled"],
+                adapted["species_added"],
+            )
         try:
             result = PipelineResult(**document)
         except ValidationError as error:
