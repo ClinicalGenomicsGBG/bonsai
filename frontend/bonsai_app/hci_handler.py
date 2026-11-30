@@ -1,5 +1,12 @@
+import os
+from json import dumps
+
 from NGPIris import HCIHandler
 from requests import Response, post
+
+# Seconds to wait for HCI, for the token and for each search (NGPIris itself waits 15).
+# Keep it below the frontend's gunicorn --timeout, so a slow HCI gives an error, not a killed worker.
+HCI_REQUEST_TIMEOUT = float(os.environ.get("HCI_REQUEST_TIMEOUT", "90"))
 
 
 class BonsaiHCIHandler(HCIHandler):
@@ -44,7 +51,23 @@ class BonsaiHCIHandler(HCIHandler):
                     "realm": "LOCAL",
                 }
         try:
-            response: Response = post(url, data=data, verify=self.use_ssl, timeout=15)
+            response: Response = post(url, data=data, verify=self.use_ssl, timeout=HCI_REQUEST_TIMEOUT)
         except Exception:
             raise ConnectionError(f"The token request made at {url} failed. Please check your connection.") from None
         self.token = response.json()["access_token"]
+
+    def raw_query(self, query_dict: dict) -> dict:
+        """Search HCI: NGPIris 5.6.2's raw_query, with HCI_REQUEST_TIMEOUT instead of 15 s."""
+        if "indexName" not in query_dict:
+            raise RuntimeError("Field indexName is missing in the query dictionary")
+        url = f"https://{self.address}:{self.api_port}/api/search/query/"
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Authorization": "Bearer " + self.token,
+        }
+        response: Response = post(
+            url, dumps(query_dict), headers=headers, verify=self.use_ssl, timeout=HCI_REQUEST_TIMEOUT
+        )
+        response.raise_for_status()
+        return dict(response.json())
