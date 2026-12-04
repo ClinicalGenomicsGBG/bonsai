@@ -6,7 +6,7 @@ import { ApiService, AuthService, HttpClient } from "./api";
 import { initSamplesTable } from "./utils/table-controller";
 import {
   deleteSelectedSamples,
-  findAndClusterSimilarSamples,
+  // findAndClusterSimilarSamples,  // "Similar samples" card disabled, see initSampleView
   getSimilarSamplesAndCheckRows,
   initSetSampleQc,
   removeSamplesFromGroup,
@@ -228,14 +228,16 @@ export async function initSampleView(
   ) as HTMLButtonElement;
   if (qcStatusForm) {
     initSetSampleQc(
-      () => [sampleId], 
-      api.setSampleQc.bind(api), 
+      () => [sampleId],
+      api.setSampleQc.bind(api),
       updateQcStatus,
       qcStatusForm
     );
   }
 
-  await findAndClusterSimilarSamples(sampleId, api);
+  // "Similar samples" disabled: it needs minhash signatures, which samples imported
+  // from HCP don't have, so the job always failed (and stayed in Redis for a year).
+  // await findAndClusterSimilarSamples(sampleId, api);
 }
 
 declare global {

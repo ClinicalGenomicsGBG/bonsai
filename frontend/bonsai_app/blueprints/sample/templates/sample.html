@@ -48,9 +48,12 @@
             <h5>Epidemiological Typing</h5>
             <hr class="mt-2 col-md-3 border border-success border-2">
             <div id="epi-typing-heading" class="row justify-content-md-center">
+                {# "Similar samples" disabled: it needs minhash signatures, which samples imported
+                   from HCP don't have (see initSampleView in web/js/bonsai.ts)
                 <div class="col-md-auto">
                     {{ similar_samples_card() }}
                 </div>
+                #}
                 {% for res in sample.typing_result %}
                     {% if res.type == "mlst" %}
                         <div class="col-md-auto">
